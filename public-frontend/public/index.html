@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Market Price Tracker</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      color: #333;
+      min-height: 100vh;
+    }
+    header {
+      background: #2c3e50;
+      color: white;
+      padding: 1.5rem 0;
+      text-align: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .subtitle {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+    .search-container {
+      max-width: 600px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+    #searchInput {
+      width: 100%;
+      padding: 15px 20px;
+      font-size: 1.1rem;
+      border: none;
+      border-radius: 50px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+      outline: none;
+    }
+    .categories {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1rem;
+      margin: 2rem 1rem;
+    }
+    .cat-btn {
+      padding: 12px 24px;
+      background: white;
+      border: none;
+      border-radius: 30px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      transition: all 0.3s;
+    }
+    .cat-btn:hover, .cat-btn.active {
+      background: #3498db;
+      color: white;
+      transform: translateY(-3px);
+    }
+    .prices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 2rem;
+      padding: 2rem 1rem;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .price-card {
+      background: white;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+      transition: transform 0.3s;
+    }
+    .price-card:hover {
+      transform: translateY(-10px);
+    }
+    .price-img {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+    }
+    .price-info {
+      padding: 1.5rem;
+    }
+    .product-name {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+    .price {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #27ae60;
+      margin: 0.5rem 0;
+    }
+    .market {
+      color: #7f8c8d;
+      margin-bottom: 0.5rem;
+    }
+    .updated {
+      font-size: 0.9rem;
+      color: #95a5a6;
+    }
+    .no-data {
+      text-align: center;
+      padding: 4rem;
+      font-size: 1.3rem;
+      color: #7f8c8d;
+      grid-column: 1 / -1;
+    }
+    footer {
+      text-align: center;
+      padding: 2rem;
+      background: #2c3e50;
+      color: white;
+      margin-top: 4rem;
+    }
+    @media (max-width: 768px) {
+      h1 { font-size: 2rem; }
+      .prices-grid { grid-template-columns: 1fr; padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Cloud Market Price Tracker</h1>
+    <p class="subtitle">Real-time prices from markets across Cameroon • Updated live</p>
+  </header>
+
+  <div class="search-container">
+    <input type="text" id="searchInput" placeholder="Search for products (e.g., rice, tomatoes)...">
+  </div>
+
+  <div class="categories">
+    <button class="cat-btn active" onclick="filterPrices('')">All Products</button>
+    <button class="cat-btn" onclick="filterPrices('Vegetables')">Vegetables</button>
+    <button class="cat-btn" onclick="filterPrices('Fruits')">Fruits</button>
+    <button class="cat-btn" onclick="filterPrices('Grains')">Grains</button>
+    <button class="cat-btn" onclick="filterPrices('Food')">Food</button>
+    <button class="cat-btn" onclick="filterPrices('Livestock')">Livestock</button>
+    <button class="cat-btn" onclick="filterPrices('Seafood')">Seafood</button>
+  </div>
+
+  <div class="prices-grid" id="pricesGrid">
+    <div class="no-data">Loading latest prices...</div>
+  </div>
+
+  <footer>
+    <p>Cloud Market Price Tracking System • Powered by Firebase • CEC 315 Project</p>
+  </footer>
+
+  <script>
+    // === REPLACE WITH YOUR GROUP'S REAL CONFIG ===
+    const firebaseConfig = {
+     apiKey: "AIzaSyAonYsfuebarGDwLsW7hY_e9KpaWD7GVbo",
+      authDomain: "market-price-tracking-system.firebaseapp.com",
+      projectId: "market-price-tracking-system",
+      storageBucket: "market-price-tracking-system.firebasestorage.app",
+      messagingSenderId: "628622651584",
+      appId: "1:628622651584:web:2875f07479c8fa96187d25"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let allPrices = [];
+    const pricesGrid = document.getElementById('pricesGrid');
+
+    // Real-time listener
+    db.collection('prices')
+      .orderBy('timestamp', 'desc')
+      .onSnapshot(async snapshot => {
+        allPrices = [];
+        pricesGrid.innerHTML = '<div class="no-data">Loading latest prices...</div>';
+
+        if (snapshot.empty) {
+          pricesGrid.innerHTML = '<div class="no-data">No prices available yet. Check back soon!</div>';
+          return;
+        }
+
+        const promises = snapshot.docs.map(async doc => {
+          const data = doc.data();
+          let productName = data.productName || 'Unknown Product';
+          let productCategory = data.productCategory ||'';
+          let marketName =data.marketName || 'Unknown Market';
+
+          try {
+            const productSnap = await db.collection('products').doc(data.productId).get();
+            if (productSnap.exists) {
+              productName = productSnap.data().name || productName;
+              productCategory = productSnap.data().category || '';
+            }
+       
+          } catch (e) {}
+
+          try {
+            const marketSnap = await db.collection('markets').doc(data.marketId).get();
+            if (marketSnap.exists) marketName = marketSnap.data().name || marketName;
+          } catch (e) {}
+
+          return {
+            productName,
+            category: productCategory,
+            marketName,
+            price: data.price || 'N/A',
+            timestamp: data.timestamp ? new Date(data.timestamp.seconds * 1000) : new Date(),
+            image: 'https://via.placeholder.com/400x200?text=' + encodeURIComponent(productName) // fallback image
+          };
+        });
+
+        allPrices = await Promise.all(promises);
+        displayPrices(allPrices);
+      });
+
+    function displayPrices(prices) {
+      if (prices.length === 0) {
+        pricesGrid.innerHTML = '<div class="no-data">No prices match your filter.</div>';
+        return;
+      }
+
+      pricesGrid.innerHTML = '';
+      prices.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'price-card';
+        card.innerHTML = `
+          <img class="price-img" src="${p.image}" alt="${p.productName}">
+          <div class="price-info">
+            <div class="product-name">${p.productName}</div>
+            <div class="price">${p.price} FCFA</div>
+            <div class="market">From: ${p.marketName}</div>
+            <div class="updated">Updated: ${p.timestamp.toLocaleString()}</div>
+          </div>
+        `;
+        pricesGrid.appendChild(card);
+      });
+    }
+
+    // Category filter
+    function filterPrices(category) {
+      document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+
+      const filtered = category ? allPrices.filter(p => p.category === category) : allPrices;
+      displayPrices(filtered);
+    }
+
+    // Search filter
+    document.getElementById('searchInput').addEventListener('input', () => {
+      const term = document.getElementById('searchInput').value.toLowerCase();
+      const filtered = allPrices.filter(p => 
+        p.productName.toLowerCase().includes(term) || 
+        p.marketName.toLowerCase().includes(term)
+      );
+      displayPrices(filtered);
+    });
+  </script>
+</body>
+</html>

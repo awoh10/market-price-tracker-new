@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Market Price Tracker</title>
+  <!-- Load Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; background: #f9f9f9; }
+    h1 { text-align: center; color: #333; }
+    .section { background: white; padding: 20px; margin: 20px 0; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    input { padding: 10px; width: 300px; margin-right: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    button { padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #218838; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 12px; border: 1px solid #ddd; text-align: left; }
+    th { background: #007bff; color: white; }
+  </style>
+</head>
+<body>
+  <h1>Admin Dashboard - Market Price Tracking System</h1>
+
+  <div class="section">
+    <h2>Add New Product</h2>
+    <input type="text" id="productName" placeholder="e.g., Rice, Tomatoes">
+    <button id="addProductBtn">Add Product</button>
+  </div>
+
+  <div class="section">
+    <h2>Add New Market</h2>
+    <input type="text" id="marketName" placeholder="e.g., Muea Market">
+    <input type="text" id="marketGps" placeholder="GPS: latitude,longitude (e.g., 4.0435,9.7082)">
+    <button id="addMarketBtn">Add Market</button>
+  </div>
+
+  <div class="section">
+    <h2>All Products</h2>
+    <table id="productsTable"><thead><tr><th>ID</th><th>Name</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="section">
+    <h2>All Markets</h2>
+    <table id="marketsTable"><thead><tr><th>ID</th><th>Name</th><th>GPS</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="section">
+    <h2>Recent Prices</h2>
+    <table id="pricesTable"><thead><tr><th>Product ID</th><th>Market ID</th><th>Price (FCFA)</th><th>Date</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <script>
+    // === YOUR FIREBASE CONFIG HERE ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyAonYsfuebarGDwLsW7hY_e9KpaWD7GVbo",
+      authDomain: "market-price-tracking-system.firebaseapp.com",
+      projectId: "market-price-tracking-system",
+      storageBucket: "market-price-tracking-system.firebasestorage.app",
+      messagingSenderId: "628622651584",
+      appId: "1:628622651584:web:2875f07479c8fa96187d25"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Add event listeners using ID (more reliable than onclick)
+    document.getElementById('addProductBtn').addEventListener('click', () => {
+      const name = document.getElementById('productName').value.trim();
+      if (name) {
+        db.collection('products').add({ name })
+          .then(() => {
+            alert('Product added successfully!');
+            document.getElementById('productName').value = '';
+          })
+          .catch(error => {
+            alert('Error adding product: ' + error.message);
+            console.error(error);
+          });
+      }
+    });
+
+    document.getElementById('addMarketBtn').addEventListener('click', () => {
+      const name = document.getElementById('marketName').value.trim();
+      const gpsStr = document.getElementById('marketGps').value.trim();
+      if (name && gpsStr) {
+        const [lat, long] = gpsStr.split(',');
+        if (lat && long) {
+          db.collection('markets').add({
+            name,
+            gps: { lat: parseFloat(lat.trim()), long: parseFloat(long.trim()) }
+          })
+            .then(() => {
+              alert('Market added successfully!');
+              document.getElementById('marketName').value = '';
+              document.getElementById('marketGps').value = '';
+            })
+            .catch(error => {
+              alert('Error adding market: ' + error.message);
+              console.error(error);
+            });
+        }
+      }
+    });
+
+    // Real-time listeners
+    db.collection('products').onSnapshot(snap => {
+      const tbody = document.querySelector('#productsTable tbody');
+      tbody.innerHTML = '';
+      snap.forEach(doc => {
+        tbody.innerHTML += `<tr><td>${doc.id}</td><td>${doc.data().name}</td></tr>`;
+      });
+    });
+
+    db.collection('markets').onSnapshot(snap => {
+      const tbody = document.querySelector('#marketsTable tbody');
+      tbody.innerHTML = '';
+      snap.forEach(doc => {
+        const d = doc.data();
+        tbody.innerHTML += `<tr><td>${doc.id}</td><td>${d.name}</td><td>${d.gps.lat}, ${d.gps.long}</td></tr>`;
+      });
+    });
+
+    db.collection('prices').orderBy('timestamp', 'desc').limit(30).onSnapshot(snap => {
+      const tbody = document.querySelector('#pricesTable tbody');
+      tbody.innerHTML = '';
+      snap.forEach(doc => {
+        const d = doc.data();
+        const date = d.timestamp ? new Date(d.timestamp.seconds * 1000).toLocaleString() : 'Unknown';
+        tbody.innerHTML += `<tr><td>${d.productId || 'N/A'}</td><td>${d.marketId || 'N/A'}</td><td>${d.price || 'N/A'}</td><td>${date}</td></tr>`;
+      });
+    });
+  </script>
+</body>
+</html>
