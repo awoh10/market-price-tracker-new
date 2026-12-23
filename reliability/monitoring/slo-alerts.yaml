@@ -1,0 +1,46 @@
+apiVersion: https://coreos.com
+kind: PrometheusRule
+metadata:
+  name: market-tracker-slo-alerts
+  labels:
+    release: monitoring
+spec:
+  groups:
+  - name: market-tracker.slos
+    rules:
+    # SLO 1: API Availability >= 99% (Error budget = 1%)
+    - alert: HighAPIErrorRate
+      expr: |
+        sum(rate(http_requests_total{status=~"5.."}[5m]))
+        /
+        sum(rate(http_requests_total[5m])) > 0.01
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "API Availability dropped below 99% SLO"
+        description: "More than 1% of requests are failing with HTTP 5xx errors."
+
+    # SLO 2: API Read Latency p95 <= 1 second
+    - alert: HighReadLatency
+      expr: |
+        histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{route="/prices"}[5m])) by (le)) > 1.0
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "API Read Latency p95 exceeds 1s SLO"
+        description: "95th percentile response time on GET /prices is above 1 second."
+
+    # SLO 3: Price Submission Success >= 98%
+    - alert: LowSubmissionSuccess
+      expr: |
+        sum(rate(http_requests_total{route="/prices",method="POST",status=~"2.."}[5m]))
+        /
+        sum(rate(http_requests_total{route="/prices",method="POST"}[5m])) < 0.98
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Price submission success rate below 98% SLO"
+        description: "Valid POST /prices submission success rate dropped below 98%."
