@@ -1,0 +1,43 @@
+name: Workstream 6 - Security, SBOM & Policy Checks
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-and-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan repository for leaked secrets & dependency CVEs (Trivy)
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret'
+          severity: 'HIGH,CRITICAL'
+          exit-code: '1'
+
+      - name: Generate Repository SBOM (Syft)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom-repo.spdx.json
+
+      - name: Upload SBOM as Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-artifact
+          path: sbom-repo.spdx.json
+
+      - name: Validate Kubernetes Manifests with OPA / Conftest
+        if: hashFiles('**/*.yaml', '**/*.yml') != ''
+        run: |
+          wget -q https://github.com
+          tar xzf conftest_0.56.0_Linux_x86_64.tar.gz
+          sudo mv conftest /usr/local/bin/
+          # Validate any Kubernetes Deployment YAML files in the repository
+          find . -type f \( -name "*deploy*.yaml" -o -name "*deploy*.yml" \) -exec conftest test {} -p reliability/policies/ \;
